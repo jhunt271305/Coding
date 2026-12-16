@@ -101,10 +101,6 @@ model = RandomForestRegressor(
 
 model.fit(X_train, y_train)
 
-print("\nMost Recent Market Inputs")
-
-print(latest_data.T)
-
 # ------------------------------------------------------
 # STEP 6 - PREDICTIONS
 # ------------------------------------------------------
@@ -154,21 +150,6 @@ importance = importance.sort_values(
     ascending=False
 )
 
-feature_descriptions = {
-    "Open": "Opening silver price",
-    "High": "Highest daily silver price",
-    "Low": "Lowest daily silver price",
-    "Volume": "Trading volume",
-    "Daily_Return": "Daily percentage gain/loss",
-    "MA7": "7-day moving average",
-    "MA30": "30-day moving average",
-    "Volatility": "30-day standard deviation"
-}
-
-importance["Description"] = (
-    importance["Feature"]
-    .map(feature_descriptions)
-)
 print("\nFeature Importance\n")
 print(importance)
 
@@ -180,7 +161,13 @@ latest_data = X.iloc[-1:]
 
 future_price = model.predict(latest_data)[0]
 
-latest_close = float(df["Close"].iloc[-1].item())
+# ------------------------------------------------------
+# print("\nDEBUG:")
+# print(type(df["Close"]))
+# print(type(df["Close"].iloc[-1]))
+# print(df["Close"].iloc[-1])
+# Getting errors back from yfinance / troubleshooting w/ output
+latest_close = float(df["Close"].iloc[-1].iloc[0])
 
 print("\n===== FUTURE PRICE FORECAST =====")
 
