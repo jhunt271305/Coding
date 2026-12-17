@@ -1,8 +1,10 @@
-"""GroceryGuide: terminal grocery-delivery FAQ/chatbot demo.
+# ======================================================
+# GroceryGuide: terminal grocery-delivery FAQ/chatbot demo.
+# This independently built student prototype is NOT linked to Instacart or any retailer.
+# Its order records/statuses are synthetic. Actual FAQs link to official source pages.
+# ======================================================
+# Load | import environment requirements.
 
-This independently built student prototype is NOT linked to Instacart or any retailer.
-Its order records/statuses are synthetic. Actual FAQs link to official source pages.
-"""
 import os
 import re
 import sqlite3
@@ -12,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # =====================================================================
-# 1. CONFIGURATION & CONSTANTS
+# STEP 1 - CONFIGURATION & CONSTANTS
 # =====================================================================
 DB_PATH = Path(os.getenv('GROCERY_DB', 'grocery_bot.db'))
 MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
@@ -57,7 +59,7 @@ CREATE TABLE IF NOT EXISTS issues (
 '''
 
 # =====================================================================
-# 2. DATABASE SETUP & TEMP INPUT ENTRIES
+# STEP 2 - DATABASE SETUP & TEMP INPUT ENTRIES
 # =====================================================================
  """Open SQLite connection, enable foreign keys, and apply schema."""
 def connect(path=DB_PATH):
@@ -81,7 +83,7 @@ def seed(conn):
     conn.commit()
 
 # =====================================================================
-# 3. VALIDATION & ORDER / ISSUE OPERATIONS
+# STEP 3 - VALIDATION & ORDER / ISSUE OPERATIONS
 # =====================================================================
 """Validate 'YYYY-MM-DD HH:MM' format and ensure timestamp is in the future."""
 def parse_datetime(raw):
@@ -147,7 +149,7 @@ def save_issue(conn, order_id, category, details):
         ).lastrowid
 
 # =====================================================================
-# 4. FAQ RETRIEVAL & LLM RESPONSE GENERATION
+# STEP 4 - FAQ RETRIEVAL & LLM RESPONSE GENERATION
 # =====================================================================
 """Rank FAQ entries by keyword overlap and return top 2 matches."""
 def retrieve_faq(question):
@@ -187,7 +189,7 @@ def answer_faq(question):
         return f'LLM request failed ({type(exc).__name__}). Check API access/model and retry.'
 
 # =====================================================================
-# 5. CUSTOMER INTERFACE AND CONVERSATIONAL CHAT LOOP
+# STEP 5 - CUSTOMER INTERFACE AND CONVERSATIONAL CHAT LOOP
 # =====================================================================
 """Prompt user for a positive integer Order ID."""
 def ask_id():
@@ -288,7 +290,7 @@ def menu(conn):
             print(f'Input error: {exc}')
 
 # =====================================================================
-# 6. AUTOMATED SELF-TESTS & ENTRY POINT
+# STEP 6 - AUTOMATED SELF-TESTS & ENTRY POINT
 # =====================================================================
 """Run end-to-end input in the temporary SQLite database."""
 def self_test():
