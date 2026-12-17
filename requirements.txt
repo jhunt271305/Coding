@@ -1,0 +1,7 @@
+pandas
+numpy
+yfinance
+matplotlib
+scikit-learn
+langchain-core
+langchain-openai
