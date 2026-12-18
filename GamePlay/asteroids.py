@@ -3,11 +3,27 @@
 # This is not the original Asteroids but a simulation, not the commercial arcade ROM
 # ======================================================
 
-"""Install: python -m pip install numpy torch pygame
+"""  Use Instructions
 Train:   python asteroids_rl.py train --episodes 1000
 Watch:   python asteroids_rl.py watch
 Evaluate:python asteroids_rl.py evaluate --episodes 30
 """
+import importlib.util
+import subprocess
+import sys
+
+packages = {
+    "numpy": "numpy",
+    "torch": "torch",
+    "pygame": "pygame-ce",  # pygame-ce uses 'pygame' as its import name
+}
+
+for import_name, pip_name in packages.items():
+    if importlib.util.find_spec(import_name) is None:
+        print(f"{pip_name} not found. Installing...")
+        subprocess.check_call([sys.executable, "-m", "pip", "install", pip_name])
+    else:
+        print(f"{pip_name} is already installed.")
 
 import argparse
 import csv

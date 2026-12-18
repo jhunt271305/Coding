@@ -1,0 +1,2 @@
+episode,reward,hits,steps,epsilon,mean_reward_last_50
+1,62.685,15,463,1.0,62.685
