@@ -1,12 +1,12 @@
 # ======================================================
-# Asteroids: This a self-contained simulated game and Double-DQN learner.
+# Asteroids: This is a self-contained simulated game and Double-DQN learner.
 # This is not the original Asteroids but a simulation, not the commercial arcade ROM
 # ======================================================
 
 """  Use Instructions
-Train:   python asteroids_rl.py train --episodes 1000
+Train:   python asteroids_rl.py train --games 1000
 Watch:   python asteroids_rl.py watch
-Evaluate:python asteroids_rl.py evaluate --episodes 30
+Evaluate:python asteroids_rl.py evaluate --games 30
 """
 import importlib.util
 import subprocess
@@ -49,7 +49,7 @@ def wrapped_delta(a, b, size):
 
 
 class AsteroidsGame:
-    """Episode-based 2D physics environment with vector observations."""
+    """Game-based 2D physics environment with vector observations."""
     def __init__(self, seed=42, max_steps=600):
         self.rng = random.Random(seed)
         self.max_steps = max_steps
@@ -94,7 +94,7 @@ class AsteroidsGame:
 
     def step(self, action):
         if self.ended:
-            raise RuntimeError('Episode ended; call reset()')
+            raise RuntimeError('Game ended; call reset()')
         if action < 0 or action >= len(ACTIONS):
             raise ValueError('Invalid action')
         label = ACTIONS[action]
@@ -160,7 +160,7 @@ class QNetwork(nn.Module):
         return self.net(x)
 
 
-def run_episode(env, policy, epsilon=0.0, replay=None, learn=None, render=None):
+def run_game(env, policy, epsilon=0.0, replay=None, learn=None, render=None):
     state = env.reset()
     total = 0.0
     while True:
@@ -185,9 +185,9 @@ def run_episode(env, policy, epsilon=0.0, replay=None, learn=None, render=None):
     return total, info['hits'], info['steps']
 
 
-def save_model(path, online, target, optimizer, episode, global_steps):
+def save_model(path, online, target, optimizer, game, global_steps):
     torch.save({'model': online.state_dict(), 'target': target.state_dict(),
-                'optimizer': optimizer.state_dict(), 'episode': episode,
+                'optimizer': optimizer.state_dict(), 'game': game,
                 'global_steps': global_steps}, path)
 
 
@@ -215,8 +215,9 @@ def train(args):
     start = steps = 0
     if args.resume and checkpoint.exists():
         saved = load_model(checkpoint, online, target, optimizer)
-        start, steps = int(saved['episode']), int(saved['global_steps'])
-        print(f'Resuming after episode {start}')
+        # Supports both 'game' and legacy 'episode' keys when resuming
+        start, steps = int(saved.get('game', saved.get('episode', 0))), int(saved['global_steps'])
+        print(f'Resuming after game {start}')
     else:
         print('Starting new model')
     log_path = Path(args.log)
@@ -224,7 +225,7 @@ def train(args):
     with log_path.open('a' if append else 'w', newline='') as out:
         writer = csv.writer(out)
         if not append:
-            writer.writerow(['episode', 'reward', 'hits', 'steps', 'epsilon', 'mean_reward_last_50'])
+            writer.writerow(['game', 'reward', 'hits', 'steps', 'epsilon', 'mean_reward_last_50'])
         recent = deque(maxlen=50)
 
         def learn():
@@ -251,20 +252,20 @@ def train(args):
             if steps % 1000 < 4:
                 target.load_state_dict(online.state_dict())
 
-        for ep in range(start + 1, start + args.episodes + 1):
+        for game in range(start + 1, start + args.games + 1):
             epsilon = max(0.05, 1.0 - steps / 100000)
-            reward, hits, elapsed = run_episode(env, online, epsilon, replay, learn)
+            reward, hits, elapsed = run_game(env, online, epsilon, replay, learn)
             recent.append(reward)
             mean_reward = sum(recent) / len(recent)
-            writer.writerow([ep, round(reward, 3), hits, elapsed,
+            writer.writerow([game, round(reward, 3), hits, elapsed,
                              round(epsilon, 4), round(mean_reward, 3)])
-            if ep % 10 == 0 or ep == start + 1:
-                print(f'Episode {ep:5d} | reward {reward:8.2f} | hits {hits:3d} | '
+            if game % 10 == 0 or game == start + 1:
+                print(f'Game {game:5d} | reward {reward:8.2f} | hits {hits:3d} | '
                       f'avg50 {mean_reward:8.2f} | epsilon {epsilon:.3f}')
                 out.flush()
-            if ep % 50 == 0:
-                save_model(checkpoint, online, target, optimizer, ep, steps)
-        save_model(checkpoint, online, target, optimizer, start + args.episodes, steps)
+            if game % 50 == 0:
+                save_model(checkpoint, online, target, optimizer, game, steps)
+        save_model(checkpoint, online, target, optimizer, start + args.games, steps)
     print(f'Saved: {checkpoint} | training history: {log_path}')
 
 
@@ -275,12 +276,12 @@ def evaluate(args):
     load_model(args.model, model)
     model.eval()
     trained, baseline = [], []
-    for i in range(args.episodes):
+    for i in range(args.games):
         trained_env = AsteroidsGame(seed=args.seed + i, max_steps=args.max_steps)
         baseline_env = AsteroidsGame(seed=args.seed + i, max_steps=args.max_steps)
-        trained.append(run_episode(trained_env, model))
-        # Random policy uses fresh episodes with the same starting seeds.
-        baseline.append(run_episode(baseline_env, model, epsilon=1.0))
+        trained.append(run_game(trained_env, model))
+        # Random policy uses fresh games with the same starting seeds.
+        baseline.append(run_game(baseline_env, model, epsilon=1.0))
     for label, result in [('trained', trained), ('random', baseline)]:
         print(f'{label:7s}: mean reward={np.mean([x[0] for x in result]):.2f}, '
               f'mean hits={np.mean([x[1] for x in result]):.2f}, '
@@ -328,10 +329,10 @@ def watch(args):
         return True
 
     try:
-        for ep in range(args.episodes):
-            env = AsteroidsGame(seed=args.seed + ep, max_steps=args.max_steps)
-            reward, hits, steps = run_episode(env, policy, render=draw)
-            print(f'Watch game {ep + 1}: hits={hits}, steps={steps}, reward={reward:.2f}')
+        for game in range(args.games):
+            env = AsteroidsGame(seed=args.seed + game, max_steps=args.max_steps)
+            reward, hits, steps = run_game(env, policy, render=draw)
+            print(f'Watch game {game + 1}: hits={hits}, steps={steps}, reward={reward:.2f}')
             if closed:
                 break
     finally:
@@ -341,7 +342,7 @@ def watch(args):
 def main():
     parser = argparse.ArgumentParser(description='Train an original Asteroids-inspired Double DQN agent')
     parser.add_argument('mode', choices=['train', 'evaluate', 'watch'])
-    parser.add_argument('--episodes', type=int, default=None)
+    parser.add_argument('--games', type=int, default=None)
     parser.add_argument('--max-steps', type=int, default=600)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--model', default='asteroids_model.pt')
@@ -349,10 +350,10 @@ def main():
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--fps', type=int, default=45)
     args = parser.parse_args()
-    if args.episodes is None:
-        args.episodes = {'train': 1000, 'evaluate': 30, 'watch': 5}[args.mode]
-    if args.episodes < 1 or args.max_steps < 1 or args.fps < 1:
-        parser.error('episodes, max-steps and fps must be positive')
+    if args.games is None:
+        args.games = {'train': 1000, 'evaluate': 30, 'watch': 5}[args.mode]
+    if args.games < 1 or args.max_steps < 1 or args.fps < 1:
+        parser.error('games, max-steps and fps must be positive')
     {'train': train, 'evaluate': evaluate, 'watch': watch}[args.mode](args)
 
 
