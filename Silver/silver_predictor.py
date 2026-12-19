@@ -3,6 +3,25 @@
 # Commodity Price Prediction System
 # Predicting Silver Futures Prices (Return-Adjusted)
 # ======================================================
+import importlib.util
+import subprocess
+import sys
+
+packages = {
+    "numpy": "numpy",
+    "pandas": "pandas",
+    "yfinance": "yfinance",
+    "matplotlib": "matplotlib",
+    "sklearn": "scikit-learn",
+}
+
+for import_name, pip_name in packages.items():
+    if importlib.util.find_spec(import_name) is None:
+        print(f"{pip_name} not found. Installing...")
+        subprocess.check_call([sys.executable, "-m", "pip", "install", pip_name])
+    else:
+        print(f"{pip_name} is already installed.")
+
 
 import pandas as pd
 import numpy as np
