@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS issues (
 # =====================================================================
 # STEP 2 - DATABASE SETUP & TEMP INPUT ENTRIES
 # =====================================================================
- """Open SQLite connection, enable foreign keys, and apply schema."""
+"""Open SQLite connection, enable foreign keys, and apply schema."""
 def connect(path=DB_PATH):
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
@@ -211,6 +211,12 @@ def show_order_issues(conn, order_id):
     for issue in rows:
         print(f"  Issue #{issue['id']} | {issue['category']} | {issue['state']} | {issue['details']}")
 
+"""Detect whether user input is phrased as an informational FAQ question."""
+def is_faq_question(text):
+    lower = text.strip().lower()
+    question_starters = ('how ', 'what ', 'when ', 'where ', 'why ', 'can i ', 'do i ', 'does ', 'is ')
+    return lower.endswith('?') or lower.startswith(question_starters)
+
 """Run main conversational loop routing keywords to actions or FAQ."""
 def menu(conn):
     print('\nWelcome to GroceryGuide (DEMO only: no real delivery integrations).')
@@ -230,7 +236,12 @@ def menu(conn):
             break
 
         try:
-            if any(word in lower for word in ('new delivery', 'schedule', 'place order', 'new order')) and 'reschedule' not in lower:
+            # 1. Route natural-language questions to FAQ first
+            if is_faq_question(user_input):
+                print('\nBot: ' + answer_faq(user_input))
+
+            # 2. Otherwise match explicit database action commands
+            elif any(phrase in lower for phrase in ('new delivery', 'schedule delivery', 'place order', 'new order')) and 'reschedule' not in lower:
                 name = input('Customer label (demo only): ')
                 when = input('Delivery (YYYY-MM-DD HH:MM): ')
                 oid = new_order(conn, name, when)
@@ -248,7 +259,7 @@ def menu(conn):
                 update_status(conn, oid, new_stat)
                 print(f'Demo order #{oid} status updated to {new_stat}.')
 
-            elif 'track' in lower or 'status' in lower:
+            elif 'track' in lower or 'order status' in lower or lower == 'status':
                 order = get_order(conn, ask_id())
                 if order:
                     print(f"Order #{order['id']}: {order['status']}; "
@@ -256,7 +267,7 @@ def menu(conn):
                 else:
                     print('No matching demo order.')
 
-            elif any(word in lower for word in ('report', 'issue', 'problem', 'receive', 'missing', 'damaged', 'wrong')):
+            elif any(phrase in lower for phrase in ('report issue', 'report a problem', 'report problem', 'log issue', 'file issue')):
                 oid = ask_id()
                 order = get_order(conn, oid)
                 if not order:
@@ -324,6 +335,11 @@ def self_test():
             else:
                 raise AssertionError('Shopping order should not be rescheduled')
             assert retrieve_faq('How do I track my order?')
+            assert is_faq_question('How do I reschedule a delivery?')
+            assert is_faq_question('How can I track my order?')
+            assert is_faq_question('What do I do if an item is missing?')
+            assert not is_faq_question('reschedule')
+            assert not is_faq_question('report issue')
     print('PASS: database, scheduling, status lookup, status updates, issue logging, FAQ retrieval, guards')
 
 
