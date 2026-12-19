@@ -33,31 +33,43 @@ df = yf.download(
 if isinstance(df.columns, pd.MultiIndex):
     df.columns = df.columns.get_level_values(0)
 
-print("\nRows Retrieved:", len(df))
+# Ensure chronological datetime index and remove any duplicate dates
+df.index = pd.to_datetime(df.index)
+df = df[~df.index.duplicated(keep="first")].sort_index()
+
+print(f"\nRows Retrieved: {len(df)}")
 
 # ------------------------------------------------------
 # STEP 2 - FEATURE ENGINEERING
 # ------------------------------------------------------
 
+# Daily percentage return: (Close_t - Close_{t-1}) / Close_{t-1}
 df["Daily_Return"] = df["Close"].pct_change()
+
+# Simple moving averages for short- and medium-term price trends
 df["MA7"] = df["Close"].rolling(window=7).mean()
 df["MA30"] = df["Close"].rolling(window=30).mean()
-df["Volatility"] = df["Close"].rolling(window=30).std()
 
-# Normalized price ratios (scale-invariant so $77 works just like $25)
+# 30-day rolling standard deviation of daily returns (scale-invariant volatility)
+df["Volatility"] = df["Daily_Return"].rolling(window=30).std()
+
+# Price relative to moving averages (dimensionless ratios)
 df["Close_to_MA7"] = df["Close"] / df["MA7"]
 df["Close_to_MA30"] = df["Close"] / df["MA30"]
+
+# Intraday high-low spread as a percentage of closing price
 df["High_Low_Range"] = (df["High"] - df["Low"]) / df["Close"]
 
 # ------------------------------------------------------
 # TARGET VARIABLE
-# Predict Tomorrow's Percentage Return (Removes the $30 Tree Ceiling)
 # ------------------------------------------------------
 
 df["Target_Return"] = df["Close"].pct_change().shift(-1)
 df["Actual_Next_Close"] = df["Close"].shift(-1)
 
+# Drop rows with NaN values caused by rolling windows and target shift
 df.dropna(inplace=True)
+print(f"Rows After Cleaning: {len(df)}")
 
 # ------------------------------------------------------
 # STEP 3 - SELECT FEATURES
@@ -79,6 +91,7 @@ y = df["Target_Return"]
 # STEP 4 - TRAIN TEST SPLIT
 # ------------------------------------------------------
 
+# Keep time order (shuffle=False) so we don't accidentally train on future data
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -92,6 +105,8 @@ X_train, X_test, y_train, y_test = train_test_split(
 
 print("\nTraining Random Forest Model...\n")
 
+# Random Forest handles non-linear relationships well and gives us feature importance
+# max_depth limits how complex each tree can get
 model = RandomForestRegressor(
     n_estimators=200,
     max_depth=10,
@@ -106,7 +121,7 @@ model.fit(X_train, y_train)
 
 pred_returns = model.predict(X_test)
 
-# Reconstruct dollar prices: Today's Close * (1 + Predicted Return)
+# Turn the predicted returns back into dollar prices for easier evaluation
 test_close_prices = df.loc[X_test.index, "Close"]
 actual_next_prices = df.loc[X_test.index, "Actual_Next_Close"]
 predicted_next_prices = test_close_prices * (1 + pred_returns)
@@ -115,6 +130,7 @@ predicted_next_prices = test_close_prices * (1 + pred_returns)
 # STEP 7 - EVALUATION
 # ------------------------------------------------------
 
+# Metrics are calculated on the reconstructed dollar prices
 mae = mean_absolute_error(actual_next_prices, predicted_next_prices)
 mse = mean_squared_error(actual_next_prices, predicted_next_prices)
 rmse = np.sqrt(mse)
@@ -152,6 +168,7 @@ print(importance.to_string(index=False))
 # STEP 9 - FUTURE PREDICTION
 # ------------------------------------------------------
 
+# Use the most recent row to forecast the next close
 latest_data = X.iloc[-1:]
 future_return = model.predict(latest_data)[0]
 
@@ -167,6 +184,7 @@ print(f"Predicted Next Close : ${future_price:.2f}")
 # OPTIONAL BUY / HOLD / SELL SIGNAL
 # ------------------------------------------------------
 
+# Simple thresholds — more of a demo than a real trading rule
 if future_price > latest_close * 1.03:
     signal = "BUY"
 elif future_price < latest_close * 0.97:
