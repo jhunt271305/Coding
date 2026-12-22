@@ -6,17 +6,13 @@ public class Main{
 
  public static void main(String[] args){
 
- 
-
-  JFrame frame = new JFrame("Swing Application");
+   JFrame frame = new JFrame("Swing Application");
 
   // Create a frame object and set its size
 
   frame.setSize(500, 500);
 
-  
-
-  //need this or will not have a functioning close button
+   //need this or will not have a functioning close button
 
   frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -24,9 +20,7 @@ public class Main{
 
   JLabel label = new JLabel("Programming Is Usually Taught By Examples");
 
-  
-
-  //add the label
+   //add the label
 
   frame.getContentPane().add(label);
 
